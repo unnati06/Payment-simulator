@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TransactionRequest.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Payment Processing Simulator</a> &gt; <a href="index.source.html" class="el_package">com.paymentsim.model</a> &gt; <span class="el_source">TransactionRequest.java</span></div><h1>TransactionRequest.java</h1><pre class="source lang-java linenums">package com.paymentsim.model;
+
+import java.math.BigDecimal;
+import java.time.YearMonth;
+import java.util.Objects;
+
+/**
+ * Represents an incoming request to authorize a payment.
+ */
+public final class TransactionRequest {
+
+    private final String merchantId;
+    private final Card card;
+    private final BigDecimal amount;
+    private final String currencyCode; // ISO 4217, e.g. &quot;INR&quot;, &quot;USD&quot;
+    private final String stan; // System Trace Audit Number, mirrors ISO 8583 field 11
+
+    public TransactionRequest(String merchantId, Card card, BigDecimal amount,
+<span class="fc" id="L19">                               String currencyCode, String stan) {</span>
+<span class="fc" id="L20">        this.merchantId = merchantId;</span>
+<span class="fc" id="L21">        this.card = card;</span>
+<span class="fc" id="L22">        this.amount = amount;</span>
+<span class="fc" id="L23">        this.currencyCode = currencyCode;</span>
+<span class="fc" id="L24">        this.stan = stan;</span>
+<span class="fc" id="L25">    }</span>
+
+    public String getMerchantId() {
+<span class="nc" id="L28">        return merchantId;</span>
+    }
+
+    public Card getCard() {
+<span class="fc" id="L32">        return card;</span>
+    }
+
+    public BigDecimal getAmount() {
+<span class="fc" id="L36">        return amount;</span>
+    }
+
+    public String getCurrencyCode() {
+<span class="fc" id="L40">        return currencyCode;</span>
+    }
+
+    public String getStan() {
+<span class="fc" id="L44">        return stan;</span>
+    }
+
+    /** True if the card's expiry date is before the given reference month. */
+    public boolean isCardExpiredAsOf(YearMonth reference) {
+        try {
+<span class="fc" id="L50">            int month = Integer.parseInt(card.getExpiryMonth());</span>
+<span class="fc" id="L51">            int year = 2000 + Integer.parseInt(card.getExpiryYear());</span>
+<span class="fc" id="L52">            YearMonth expiry = YearMonth.of(year, month);</span>
+<span class="fc" id="L53">            return expiry.isBefore(reference);</span>
+<span class="nc" id="L54">        } catch (NumberFormatException e) {</span>
+            // Unparseable expiry is treated as expired/invalid.
+<span class="nc" id="L56">            return true;</span>
+        }
+    }
+
+    @Override
+    public boolean equals(Object o) {
+<span class="nc bnc" id="L62" title="All 2 branches missed.">        if (this == o) return true;</span>
+<span class="nc bnc" id="L63" title="All 2 branches missed.">        if (!(o instanceof TransactionRequest)) return false;</span>
+<span class="nc" id="L64">        TransactionRequest that = (TransactionRequest) o;</span>
+<span class="nc bnc" id="L65" title="All 2 branches missed.">        return Objects.equals(merchantId, that.merchantId)</span>
+<span class="nc bnc" id="L66" title="All 2 branches missed.">                &amp;&amp; Objects.equals(card, that.card)</span>
+<span class="nc bnc" id="L67" title="All 2 branches missed.">                &amp;&amp; Objects.equals(amount, that.amount)</span>
+<span class="nc bnc" id="L68" title="All 2 branches missed.">                &amp;&amp; Objects.equals(currencyCode, that.currencyCode)</span>
+<span class="nc bnc" id="L69" title="All 2 branches missed.">                &amp;&amp; Objects.equals(stan, that.stan);</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="nc" id="L74">        return Objects.hash(merchantId, card, amount, currencyCode, stan);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

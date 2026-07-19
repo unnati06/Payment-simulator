@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ISO8583Parser.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Payment Processing Simulator</a> &gt; <a href="index.source.html" class="el_package">com.paymentsim.iso8583</a> &gt; <span class="el_source">ISO8583Parser.java</span></div><h1>ISO8583Parser.java</h1><pre class="source lang-java linenums">package com.paymentsim.iso8583;
+
+/**
+ * Encodes and decodes {@link ISO8583Message} instances to/from a simplified,
+ * fixed-width wire format:
+ *
+ * &lt;pre&gt;
+ * MTI(4) | PAN_LEN(2) | PAN(PAN_LEN) | PROC_CODE(6) | AMOUNT(12) | STAN(6) | CURRENCY(3) [| RESP_CODE(2)]
+ * &lt;/pre&gt;
+ *
+ * &lt;p&gt;RESP_CODE (DE39) is only present when the MTI is a response message
+ * (&quot;...10&quot; per ISO 8583 class code conventions, e.g. 0110).
+ *
+ * &lt;p&gt;This mirrors the structure of real ISO 8583 processing without implementing
+ * the full bitmap/TLV wire protocol, so it is safe to use for training, demos,
+ * and unit-testable payment simulations.
+ */
+<span class="fc" id="L18">public final class ISO8583Parser {</span>
+
+    private static final int MTI_LEN = 4;
+    private static final int PAN_LEN_FIELD = 2;
+    private static final int PROC_CODE_LEN = 6;
+    private static final int AMOUNT_LEN = 12;
+    private static final int STAN_LEN = 6;
+    private static final int CURRENCY_LEN = 3;
+    private static final int RESP_CODE_LEN = 2;
+
+    /** Encodes a message into the fixed-width wire format. */
+    public String encode(ISO8583Message message) {
+<span class="pc bpc" id="L30" title="2 of 4 branches missed.">        if (message.getMti() == null || message.getMti().length() != MTI_LEN) {</span>
+<span class="nc" id="L31">            throw new ISO8583ParseException(&quot;MTI must be exactly &quot; + MTI_LEN + &quot; digits&quot;);</span>
+        }
+<span class="fc" id="L33">        String pan = requireField(message, 2, &quot;PAN (DE2)&quot;);</span>
+<span class="fc" id="L34">        String procCode = pad(requireField(message, 3, &quot;Processing Code (DE3)&quot;), PROC_CODE_LEN);</span>
+<span class="fc" id="L35">        String amount = padNumeric(requireField(message, 4, &quot;Amount (DE4)&quot;), AMOUNT_LEN);</span>
+<span class="fc" id="L36">        String stan = pad(requireField(message, 11, &quot;STAN (DE11)&quot;), STAN_LEN);</span>
+<span class="fc" id="L37">        String currency = pad(requireField(message, 49, &quot;Currency Code (DE49)&quot;), CURRENCY_LEN);</span>
+
+<span class="fc" id="L39">        StringBuilder sb = new StringBuilder();</span>
+<span class="fc" id="L40">        sb.append(message.getMti());</span>
+<span class="fc" id="L41">        sb.append(String.format(&quot;%02d&quot;, pan.length()));</span>
+<span class="fc" id="L42">        sb.append(pan);</span>
+<span class="fc" id="L43">        sb.append(procCode);</span>
+<span class="fc" id="L44">        sb.append(amount);</span>
+<span class="fc" id="L45">        sb.append(stan);</span>
+<span class="fc" id="L46">        sb.append(currency);</span>
+
+<span class="pc bpc" id="L48" title="1 of 4 branches missed.">        if (isResponseMti(message.getMti()) &amp;&amp; message.hasField(39)) {</span>
+<span class="fc" id="L49">            sb.append(pad(message.getField(39), RESP_CODE_LEN));</span>
+        }
+<span class="fc" id="L51">        return sb.toString();</span>
+    }
+
+    /** Parses a fixed-width wire message back into an {@link ISO8583Message}. */
+    public ISO8583Message parse(String raw) {
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        if (raw == null) {</span>
+<span class="fc" id="L57">            throw new ISO8583ParseException(&quot;Raw message must not be null&quot;);</span>
+        }
+<span class="fc" id="L59">        int cursor = 0;</span>
+        try {
+<span class="fc" id="L61">            String mti = slice(raw, cursor, MTI_LEN, &quot;MTI&quot;);</span>
+<span class="fc" id="L62">            cursor += MTI_LEN;</span>
+
+<span class="fc" id="L64">            int panLen = Integer.parseInt(slice(raw, cursor, PAN_LEN_FIELD, &quot;PAN length&quot;));</span>
+<span class="fc" id="L65">            cursor += PAN_LEN_FIELD;</span>
+
+<span class="fc" id="L67">            String pan = slice(raw, cursor, panLen, &quot;PAN&quot;);</span>
+<span class="fc" id="L68">            cursor += panLen;</span>
+
+<span class="fc" id="L70">            String procCode = slice(raw, cursor, PROC_CODE_LEN, &quot;Processing Code&quot;);</span>
+<span class="fc" id="L71">            cursor += PROC_CODE_LEN;</span>
+
+<span class="fc" id="L73">            String amount = slice(raw, cursor, AMOUNT_LEN, &quot;Amount&quot;);</span>
+<span class="fc" id="L74">            cursor += AMOUNT_LEN;</span>
+
+<span class="fc" id="L76">            String stan = slice(raw, cursor, STAN_LEN, &quot;STAN&quot;);</span>
+<span class="fc" id="L77">            cursor += STAN_LEN;</span>
+
+<span class="fc" id="L79">            String currency = slice(raw, cursor, CURRENCY_LEN, &quot;Currency&quot;);</span>
+<span class="fc" id="L80">            cursor += CURRENCY_LEN;</span>
+
+<span class="fc" id="L82">            ISO8583Message message = new ISO8583Message(mti);</span>
+<span class="fc" id="L83">            message.setField(2, pan);</span>
+<span class="fc" id="L84">            message.setField(3, procCode);</span>
+<span class="fc" id="L85">            message.setField(4, amount);</span>
+<span class="fc" id="L86">            message.setField(11, stan);</span>
+<span class="fc" id="L87">            message.setField(49, currency);</span>
+
+<span class="pc bpc" id="L89" title="1 of 4 branches missed.">            if (isResponseMti(mti) &amp;&amp; cursor + RESP_CODE_LEN &lt;= raw.length()) {</span>
+<span class="fc" id="L90">                String responseCode = slice(raw, cursor, RESP_CODE_LEN, &quot;Response Code&quot;);</span>
+<span class="fc" id="L91">                message.setField(39, responseCode);</span>
+            }
+<span class="fc" id="L93">            return message;</span>
+<span class="fc" id="L94">        } catch (ISO8583ParseException e) {</span>
+<span class="fc" id="L95">            throw e;</span>
+<span class="nc" id="L96">        } catch (Exception e) {</span>
+<span class="nc" id="L97">            throw new ISO8583ParseException(&quot;Malformed ISO 8583 message: &quot; + e.getMessage(), e);</span>
+        }
+    }
+
+    private boolean isResponseMti(String mti) {
+<span class="pc bpc" id="L102" title="3 of 8 branches missed.">        return mti != null &amp;&amp; mti.length() == 4 &amp;&amp; mti.endsWith(&quot;10&quot;) &amp;&amp; !mti.startsWith(&quot;0800&quot;);</span>
+    }
+
+    private String requireField(ISO8583Message message, int field, String label) {
+<span class="fc" id="L106">        String value = message.getField(field);</span>
+<span class="pc bpc" id="L107" title="1 of 4 branches missed.">        if (value == null || value.isEmpty()) {</span>
+<span class="fc" id="L108">            throw new ISO8583ParseException(label + &quot; is required to encode this message&quot;);</span>
+        }
+<span class="fc" id="L110">        return value;</span>
+    }
+
+    private String slice(String raw, int start, int length, String fieldName) {
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        if (start + length &gt; raw.length()) {</span>
+<span class="fc" id="L115">            throw new ISO8583ParseException(</span>
+                    &quot;Message too short while reading field &quot; + fieldName
+                            + &quot; (expected &quot; + length + &quot; chars at offset &quot; + start + &quot;)&quot;);
+        }
+<span class="fc" id="L119">        return raw.substring(start, start + length);</span>
+    }
+
+    private String pad(String value, int length) {
+<span class="pc bpc" id="L123" title="1 of 2 branches missed.">        if (value.length() &gt; length) {</span>
+<span class="nc" id="L124">            throw new ISO8583ParseException(&quot;Value '&quot; + value + &quot;' exceeds max length &quot; + length);</span>
+        }
+<span class="fc" id="L126">        return String.format(&quot;%-&quot; + length + &quot;s&quot;, value).replace(' ', '0');</span>
+    }
+
+    private String padNumeric(String value, int length) {
+<span class="pc bpc" id="L130" title="1 of 2 branches missed.">        if (!value.matches(&quot;\\d+&quot;)) {</span>
+<span class="nc" id="L131">            throw new ISO8583ParseException(&quot;Amount field must be numeric, got: &quot; + value);</span>
+        }
+<span class="pc bpc" id="L133" title="1 of 2 branches missed.">        if (value.length() &gt; length) {</span>
+<span class="nc" id="L134">            throw new ISO8583ParseException(&quot;Amount '&quot; + value + &quot;' exceeds max length &quot; + length);</span>
+        }
+<span class="fc" id="L136">        return String.format(&quot;%&quot; + length + &quot;s&quot;, value).replace(' ', '0');</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Card.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Payment Processing Simulator</a> &gt; <a href="index.source.html" class="el_package">com.paymentsim.model</a> &gt; <span class="el_source">Card.java</span></div><h1>Card.java</h1><pre class="source lang-java linenums">package com.paymentsim.model;
+
+import java.util.Objects;
+
+/**
+ * Represents a payment card used in a transaction request.
+ */
+public final class Card {
+
+    private final String pan; // Primary Account Number
+    private final String expiryMonth;
+    private final String expiryYear;
+    private final String cvv;
+
+<span class="fc" id="L15">    public Card(String pan, String expiryMonth, String expiryYear, String cvv) {</span>
+<span class="fc" id="L16">        this.pan = pan;</span>
+<span class="fc" id="L17">        this.expiryMonth = expiryMonth;</span>
+<span class="fc" id="L18">        this.expiryYear = expiryYear;</span>
+<span class="fc" id="L19">        this.cvv = cvv;</span>
+<span class="fc" id="L20">    }</span>
+
+    public String getPan() {
+<span class="fc" id="L23">        return pan;</span>
+    }
+
+    public String getExpiryMonth() {
+<span class="fc" id="L27">        return expiryMonth;</span>
+    }
+
+    public String getExpiryYear() {
+<span class="fc" id="L31">        return expiryYear;</span>
+    }
+
+    public String getCvv() {
+<span class="fc" id="L35">        return cvv;</span>
+    }
+
+    /** Returns the PAN with all but the last 4 digits masked, e.g. ************1881 */
+    public String maskedPan() {
+<span class="nc bnc" id="L40" title="All 4 branches missed.">        if (pan == null || pan.length() &lt; 4) {</span>
+<span class="nc" id="L41">            return &quot;****&quot;;</span>
+        }
+<span class="nc" id="L43">        String lastFour = pan.substring(pan.length() - 4);</span>
+<span class="nc" id="L44">        return &quot;*&quot;.repeat(pan.length() - 4) + lastFour;</span>
+    }
+
+    @Override
+    public boolean equals(Object o) {
+<span class="nc bnc" id="L49" title="All 2 branches missed.">        if (this == o) return true;</span>
+<span class="nc bnc" id="L50" title="All 2 branches missed.">        if (!(o instanceof Card)) return false;</span>
+<span class="nc" id="L51">        Card card = (Card) o;</span>
+<span class="nc bnc" id="L52" title="All 2 branches missed.">        return Objects.equals(pan, card.pan)</span>
+<span class="nc bnc" id="L53" title="All 2 branches missed.">                &amp;&amp; Objects.equals(expiryMonth, card.expiryMonth)</span>
+<span class="nc bnc" id="L54" title="All 2 branches missed.">                &amp;&amp; Objects.equals(expiryYear, card.expiryYear)</span>
+<span class="nc bnc" id="L55" title="All 2 branches missed.">                &amp;&amp; Objects.equals(cvv, card.cvv);</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="nc" id="L60">        return Objects.hash(pan, expiryMonth, expiryYear, cvv);</span>
+    }
+
+    @Override
+    public String toString() {
+<span class="nc" id="L65">        return &quot;Card{pan=&quot; + maskedPan() + &quot;, exp=&quot; + expiryMonth + &quot;/&quot; + expiryYear + &quot;}&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PaymentProcessor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Payment Processing Simulator</a> &gt; <a href="index.source.html" class="el_package">com.paymentsim.service</a> &gt; <span class="el_source">PaymentProcessor.java</span></div><h1>PaymentProcessor.java</h1><pre class="source lang-java linenums">package com.paymentsim.service;
+
+import com.paymentsim.iso8583.ISO8583Message;
+import com.paymentsim.iso8583.ISO8583Parser;
+import com.paymentsim.model.TransactionRequest;
+import com.paymentsim.model.TransactionResult;
+import com.paymentsim.model.TransactionStatus;
+import com.paymentsim.validation.AmountValidator;
+import com.paymentsim.validation.CardValidator;
+
+import java.math.BigDecimal;
+import java.time.YearMonth;
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * Simulates a card-not-present payment authorization flow: validates the
+ * request, encodes it as an ISO 8583-style authorization message, &quot;sends&quot; it
+ * (round-trips it locally through the parser to model wire encoding/decoding),
+ * and returns an approval/decline decision.
+ *
+ * &lt;p&gt;This is a self-contained simulator intended for learning and portfolio
+ * purposes; it does not connect to a real card network or bank host.
+ */
+public final class PaymentProcessor {
+
+    private final CardValidator cardValidator;
+    private final AmountValidator amountValidator;
+    private final ISO8583Parser iso8583Parser;
+    private final YearMonth expiryReferenceMonth;
+<span class="fc" id="L31">    private final Set&lt;String&gt; processedStans = new HashSet&lt;&gt;();</span>
+
+    public PaymentProcessor() {
+<span class="nc" id="L34">        this(new CardValidator(), new AmountValidator(), new ISO8583Parser(), YearMonth.now());</span>
+<span class="nc" id="L35">    }</span>
+
+    /** Constructor allowing dependency injection for deterministic testing. */
+    public PaymentProcessor(CardValidator cardValidator, AmountValidator amountValidator,
+<span class="fc" id="L39">                             ISO8583Parser iso8583Parser, YearMonth expiryReferenceMonth) {</span>
+<span class="fc" id="L40">        this.cardValidator = cardValidator;</span>
+<span class="fc" id="L41">        this.amountValidator = amountValidator;</span>
+<span class="fc" id="L42">        this.iso8583Parser = iso8583Parser;</span>
+<span class="fc" id="L43">        this.expiryReferenceMonth = expiryReferenceMonth;</span>
+<span class="fc" id="L44">    }</span>
+
+    public TransactionResult authorize(TransactionRequest request) {
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        if (request == null) {</span>
+<span class="fc" id="L48">            throw new PaymentGatewayException(&quot;TransactionRequest must not be null&quot;);</span>
+        }
+
+<span class="fc" id="L51">        TransactionStatus validationFailure = validate(request);</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        if (validationFailure != null) {</span>
+<span class="fc" id="L53">            return TransactionResult.declined(validationFailure, request.getStan(),</span>
+<span class="fc" id="L54">                    describeFailure(validationFailure));</span>
+        }
+
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (!processedStans.add(request.getStan())) {</span>
+<span class="fc" id="L58">            return TransactionResult.declined(TransactionStatus.FAILED_SYSTEM_ERROR, request.getStan(),</span>
+<span class="fc" id="L59">                    &quot;Duplicate STAN &quot; + request.getStan() + &quot; - possible replay&quot;);</span>
+        }
+
+<span class="fc" id="L62">        ISO8583Message requestMessage = buildRequestMessage(request);</span>
+<span class="fc" id="L63">        String wireMessage = iso8583Parser.encode(requestMessage);</span>
+<span class="fc" id="L64">        ISO8583Message roundTripped = iso8583Parser.parse(wireMessage);</span>
+
+<span class="fc" id="L66">        String authCode = generateAuthorizationCode(roundTripped);</span>
+<span class="fc" id="L67">        return TransactionResult.approved(authCode, request.getStan());</span>
+    }
+
+    private TransactionStatus validate(TransactionRequest request) {
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        if (!cardValidator.isValidPan(request.getCard().getPan())) {</span>
+<span class="fc" id="L72">            return TransactionStatus.DECLINED_INVALID_CARD;</span>
+        }
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">        if (!cardValidator.isValidCvv(request.getCard().getCvv())</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">                || !cardValidator.isValidExpiry(request.getCard().getExpiryMonth(), request.getCard().getExpiryYear())) {</span>
+<span class="nc" id="L76">            return TransactionStatus.DECLINED_INVALID_CARD;</span>
+        }
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        if (request.isCardExpiredAsOf(expiryReferenceMonth)) {</span>
+<span class="fc" id="L79">            return TransactionStatus.DECLINED_EXPIRED_CARD;</span>
+        }
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        if (!amountValidator.isValidAmount(request.getAmount())) {</span>
+<span class="fc" id="L82">            return TransactionStatus.DECLINED_INVALID_AMOUNT;</span>
+        }
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        if (!amountValidator.isSupportedCurrency(request.getCurrencyCode())) {</span>
+<span class="fc" id="L85">            return TransactionStatus.DECLINED_UNSUPPORTED_CURRENCY;</span>
+        }
+<span class="fc" id="L87">        return null;</span>
+    }
+
+    private ISO8583Message buildRequestMessage(TransactionRequest request) {
+<span class="fc" id="L91">        ISO8583Message message = new ISO8583Message(ISO8583Message.MTI_AUTHORIZATION_REQUEST);</span>
+<span class="fc" id="L92">        message.setField(2, request.getCard().getPan());</span>
+<span class="fc" id="L93">        message.setField(3, &quot;000000&quot;); // processing code: purchase</span>
+<span class="fc" id="L94">        message.setField(4, toMinorUnits(request.getAmount()));</span>
+<span class="fc" id="L95">        message.setField(11, request.getStan());</span>
+<span class="fc" id="L96">        message.setField(49, request.getCurrencyCode().toUpperCase());</span>
+<span class="fc" id="L97">        return message;</span>
+    }
+
+    private String toMinorUnits(BigDecimal amount) {
+<span class="fc" id="L101">        BigDecimal minorUnits = amount.movePointRight(2).stripTrailingZeros();</span>
+<span class="fc" id="L102">        return minorUnits.toBigInteger().toString();</span>
+    }
+
+    private String generateAuthorizationCode(ISO8583Message message) {
+<span class="fc" id="L106">        String stan = message.getField(11);</span>
+<span class="fc" id="L107">        String pan = message.getField(2);</span>
+<span class="fc" id="L108">        int hash = Math.abs((stan + pan).hashCode()) % 1_000_000;</span>
+<span class="fc" id="L109">        return String.format(&quot;AUTH%06d&quot;, hash);</span>
+    }
+
+    private String describeFailure(TransactionStatus status) {
+<span class="pc bpc" id="L113" title="1 of 5 branches missed.">        switch (status) {</span>
+            case DECLINED_INVALID_CARD:
+<span class="fc" id="L115">                return &quot;Card failed Luhn/CVV/expiry-format validation&quot;;</span>
+            case DECLINED_EXPIRED_CARD:
+<span class="fc" id="L117">                return &quot;Card expiry date has passed&quot;;</span>
+            case DECLINED_INVALID_AMOUNT:
+<span class="fc" id="L119">                return &quot;Amount is outside the permitted range (&quot;</span>
+<span class="fc" id="L120">                        + amountValidator.getMinAmount() + &quot; - &quot; + amountValidator.getMaxAmount() + &quot;)&quot;;</span>
+            case DECLINED_UNSUPPORTED_CURRENCY:
+<span class="fc" id="L122">                return &quot;Currency code is not supported by this simulator&quot;;</span>
+            default:
+<span class="nc" id="L124">                return &quot;Transaction declined&quot;;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
